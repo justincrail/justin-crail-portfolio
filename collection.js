@@ -7,6 +7,7 @@ const reduced=matchMedia('(prefers-reduced-motion:reduce)')
 const slug=document.body.dataset.slug
 const index=$('#titles'), trigger=$('#toggle'), album=$('.album'), film=$('.film')
 const spreads=all('.spread'), cuts=all('.cut'), prints=all('.print')
+const positions=all('.positions button')
 const viewer=$('#viewer'), motion=$('#reel')
 const key='jc.6.'+slug
 const url=new URL(location.href)
@@ -112,10 +113,9 @@ function sizeSteps(){
  if(!album||mobile.matches)return
  const turn=$('.turn',album)
  $('.prev',album).disabled=current===0
- if(turn.offsetWidth){
-  album.style.setProperty('--jump-width',turn.offsetWidth+14+'px')
-  if($('.next',album)===document.activeElement)turn.focus({preventScroll:true})
- }
+ const last=current===spreads.length-1
+ $('.next',album).setAttribute('aria-label',last?turn.textContent.trim():'Next spread')
+ if(turn.offsetWidth)album.style.setProperty('--jump-width',turn.offsetWidth+24+'px')
 }
 const wall=$('.sheet,.cinema,.directory')
 if(wall){
@@ -136,8 +136,8 @@ if(wall){
  for(const el of [...entries,...tiles]){
   const light=()=>highlight(el.dataset.project||el.dataset.owner,!!el.dataset.project)
   el.addEventListener('pointerenter',e=>{if(e.pointerType==='mouse')light()})
-  el.addEventListener('focus',()=>{if(el.matches(':focus-visible'))light()})
-  el.addEventListener('blur',clear)
+  el.addEventListener('focusin',e=>{if(e.target.matches(':focus-visible'))light()})
+  el.addEventListener('focusout',clear)
   el.addEventListener('pointerleave',clear)
  }
  mobile.addEventListener('change',clear)
@@ -193,6 +193,10 @@ function showSpread(i,instant=false){
  const next=spreads[i]
  if(!next)return
  spreads.forEach(s=>s.classList.toggle('current',s===next))
+ positions.forEach((button,n)=>{
+  if(n===i)button.setAttribute('aria-current','step')
+  else button.removeAttribute('aria-current')
+ })
  prepare(i)
  sizeSteps()
  if(!instant){
@@ -203,8 +207,9 @@ function showSpread(i,instant=false){
  $('#announce').textContent=$('figcaption',next).innerText.replaceAll('\n',' ')
 }
 async function pageBy(step){
- if(mobile.matches)return
+ if(!step||mobile.matches||viewer.open)return
  if(current+step>=spreads.length){
+  if(!spreads.at(-1).classList.contains('current'))return
   $('.turn',album).click()
   return
  }
@@ -214,13 +219,17 @@ async function pageBy(step){
  prepare(i)
  const ready=all('img',spreads[i]).map(img=>img.decode().catch(()=>{}))
  await Promise.all(ready)
- if(token===id){showSpread(i);shift(spreads[i],step);prepare(i+step)}
+ if(token===id){showSpread(i);shift(spreads[i],step);prepare(i+Math.sign(step))}
 }
 if(album){
  showSpread(current,true)
  document.fonts.ready.then(sizeSteps)
  window.addEventListener('resize',sizeSteps)
  bindArrows(album,pageBy)
+ positions.forEach((button,i)=>{
+  button.onclick=()=>pageBy(i-current)
+  button.addEventListener('pointerenter',()=>{if(!navigator.connection?.saveData)prepare(i)})
+ })
  swipe(album,pageBy,()=>!mobile.matches)
  const scrollToSaved=isFirst=>{
   const region=spreads[current]
@@ -371,6 +380,8 @@ if(viewer){
  prints.forEach((link,n)=>link.addEventListener('click',e=>{
   if(!clickNav(e))return
   e.preventDefault()
+  token++
+  if(album)current=+link.dataset.spread
   opened=n;viewer.showModal();display(n);expand(link);wake()
  }))
  if(shared){
@@ -383,6 +394,10 @@ if(viewer){
  $('.close',viewer).onclick=dismiss
  mat.onclick=e=>{
   if(dragged){dragged=false;return}
+  if(mobile.matches&&scale===1){
+   const side=Math.max(44,mat.clientWidth*.16)
+   if(e.clientX<side||e.clientX>mat.clientWidth-side)return move(e.clientX<side?-1:1)
+  }
   if(e.target===img)magnify(e);else dismiss()
  }
  zoom.onclick=()=>magnify()
@@ -439,13 +454,71 @@ if(film){
   const button=$('.action',cut),player=$('video',cut)
   if(player){
    const poster=$('.screen-play',cut)
+   const noun=slug==='showreel'?'reel':'clip'
+   player.defaultMuted=player.muted=player.playsInline=player.loop=true
+   const scrub=$('.scrub',cut),full=$('.fullscreen',cut)
+   const seekLabel=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0')
+   const progress=()=>{
+    if(!Number.isFinite(player.duration)||!player.duration)return
+    scrub.value=player.currentTime
+    scrub.style.setProperty('--played',100*player.currentTime/player.duration+'%')
+    scrub.setAttribute('aria-valuetext',seekLabel(player.currentTime)+' of '+seekLabel(player.duration))
+   }
+   player.controls=false
+   player.addEventListener('loadedmetadata',()=>{
+    scrub.max=player.duration
+    scrub.hidden=false
+    full.hidden=!(document.fullscreenEnabled&&player.requestFullscreen||player.webkitEnterFullscreen)
+    progress()
+   })
+   player.addEventListener('timeupdate',progress)
+   scrub.oninput=()=>{player.currentTime=+scrub.value;progress()}
+   // Keep familiar native playback controls when the film fills the screen.
+   full.onclick=async()=>{
+    try{
+     player.controls=true
+     if(document.fullscreenEnabled&&player.requestFullscreen)await player.requestFullscreen()
+     else player.webkitEnterFullscreen()
+    }catch{player.controls=false}
+   }
+   document.addEventListener('fullscreenchange',()=>{player.controls=document.fullscreenElement===player})
+   player.addEventListener('webkitendfullscreen',()=>{player.controls=false})
    const sync=()=>{
     poster.hidden=!player.paused||(!player.ended&&player.currentTime>.01)
-    button.textContent=player.paused?'Play clip':'Pause clip'
+    poster.classList.toggle('ready',player.paused)
+    button.textContent=(player.paused?'Play ':'Pause ')+noun
     button.setAttribute('aria-label',button.textContent)
    }
-   player.onplay=player.onpause=player.onended=sync
-   poster.onclick=button.onclick=()=>player.paused?player.play().catch(()=>{poster.hidden=true;player.focus()}):player.pause()
+   player.onplaying=player.onpause=player.onended=sync
+   const play=()=>player.play().catch(sync)
+   poster.onclick=button.onclick=()=>player.paused?play():player.pause()
+   player.addEventListener('click',()=>{if(!player.controls)button.click()})
+   document.addEventListener('keydown',e=>{
+    if(e.code==='Space'&&!e.repeat&&!e.ctrlKey&&!e.altKey&&!e.metaKey&&
+       !e.target.closest('a,button,input,video')&&!document.fullscreenElement&&trigger?.getAttribute('aria-expanded')!=='true'){
+     e.preventDefault()
+     button.click()
+    }
+   })
+   // Muted playback is optional for browsers with autoplay or data restrictions.
+   if(!reduced.matches&&!navigator.connection?.saveData)play()
+   else sync()
+   reduced.addEventListener('change',()=>{if(reduced.matches)player.pause()})
+   const links=all('.film-index a',film),active=links.findIndex(a=>a.hasAttribute('aria-current'))
+   if(active>=0){
+    document.addEventListener('keydown',e=>{
+     if(e.repeat||e.ctrlKey||e.altKey||e.metaKey||e.shiftKey||e.target===player||e.target===scrub||
+       document.fullscreenElement||trigger?.getAttribute('aria-expanded')==='true')return
+     const step=e.key==='ArrowRight'?1:e.key==='ArrowLeft'?-1:0
+     if(step){e.preventDefault();links[mod(active+step,links.length)].click()}
+    })
+    links[active].addEventListener('click',e=>{
+     if(!clickNav(e))return
+     e.preventDefault()
+     player.currentTime=0
+     play()
+    })
+   }
   }else{
    const poster=$('.poster',cut)
    const image=$('img',poster)

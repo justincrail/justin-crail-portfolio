@@ -35,6 +35,11 @@ h1{position:relative;z-index:3;filter:drop-shadow(0 2px 14px #08070b2b)}
 h1 img{display:block;width:100%;height:auto;user-select:none;-webkit-user-drag:none;pointer-events:none}
 .wordmark{clip-path:inset(0 0 0 32.867133%)}
 .falling-man{position:absolute;inset:0;clip-path:inset(0 67.132867% 0 0);transform-origin:16.08% 47.4%}
+.man-link{position:absolute;inset:0 auto 0 0;width:32.867133%;padding:0;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.man-link:after{display:none}
+.man-link:before{content:'';position:absolute;inset:-12% 0 -12% -16%}
+.man-link:focus-visible{outline:1px solid white;outline-offset:8px;border-radius:50%}
+.reel-title small{display:none}
 header,nav{display:flex;align-items:center;justify-content:space-between}
 header{padding:calc(var(--y) + env(safe-area-inset-top)) var(--edge) 0;letter-spacing:.11em;text-transform:uppercase;font-size:clamp(12px,.91vw,18px)}
 nav{gap:clamp(26px,3.15vw,76px)}
@@ -48,14 +53,14 @@ button svg{width:18px;height:18px}
 button .play,button.paused .pause{display:none}
 button.paused .play{display:block}
 @media(max-aspect-ratio:1/1){h1{width:69vw}}
-@media(max-width:650px){header{font-size:11px;letter-spacing:.08em;justify-content:center}header>span{display:none}nav{gap:9vw}h1{width:min(76vw,100vh)}}
+@media(max-width:650px){header{font-size:11px;letter-spacing:.08em}.reel-title span{display:none}.reel-title small{display:inline;font-size:inherit}nav{gap:clamp(12px,5vw,32px)}h1{width:min(76vw,100vh)}}
 @media(max-height:470px){body{--y:10px}header{font-size:10px}button{width:38px;height:38px}}
-@media(prefers-reduced-motion:no-preference){h1{animation:arrive 1.1s cubic-bezier(.23,.66,.25,1)}@keyframes arrive{from{opacity:0;transform:translateY(2%)}}}
+@media(prefers-reduced-motion:no-preference){@view-transition{navigation:auto}::view-transition-group(root){animation-duration:.24s}h1{animation:arrive 1.1s cubic-bezier(.23,.66,.25,1)}@keyframes arrive{from{opacity:0;transform:translateY(2%)}}}
 </style>
 <noscript><style>button{display:none}</style></noscript>
 </head>
 <body>
-<header><span>Director &amp; Visual Artist</span><nav aria-label="Main"><a href="archive.html">Work</a><a href="about.html">About</a><a href="contact.html">Contact <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19L19 5M5 5H19V19"/></svg></a></nav></header>
+<header><a class="reel-title" href="showreel.html"><span>Director &amp; Visual Artist</span><small>Showreel</small></a><nav aria-label="Main"><a href="archive.html">Work</a><a href="about.html">About</a><a href="contact.html">Contact <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19L19 5M5 5H19V19"/></svg></a></nav></header>
 <main>
 <picture class="cover" aria-hidden="true">
 <source media="(max-aspect-ratio:4/5)" type="image/webp" srcset="media/work/opening-mobile.webp">
@@ -63,7 +68,7 @@ button.paused .play{display:block}
 <img alt="" src="media/work/share-opening.jpg" fetchpriority="high">
 </picture>
 <video autoplay muted loop playsinline webkit-playsinline preload="none" aria-hidden="true"></video>
-<h1><img class="wordmark" src="lib/ifell.png" width="1716" height="501" alt="ifelldown — Justin Crail" draggable="false"><img class="falling-man" src="lib/ifell.png" width="1716" height="501" alt="" draggable="false"></h1>
+<h1><img class="wordmark" src="lib/ifell.png" width="1716" height="501" alt="ifelldown — Justin Crail" draggable="false"><img class="falling-man" src="lib/ifell.png" width="1716" height="501" alt="" draggable="false"><a class="man-link" href="showreel.html" aria-label="Play showreel"></a></h1>
 </main>
 <button aria-label="Play background video" class="paused"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="pause" stroke-width="2.8" d="M8 5V19M16 5V19"/><path class="play" fill="currentColor" d="M7 5L19 12L7 19Z"/></svg></button>
 <script>
@@ -141,7 +146,8 @@ control.onclick=()=>{
  else{userPaused=true;pause()}
 }
 // A tap anywhere on the still can authorize playback in a restrictive browser.
-document.querySelector('main').addEventListener('click',()=>{
+document.querySelector('main').addEventListener('click',e=>{
+ if(e.target.closest('a'))return
  if(!userPaused&&(film.paused||failed))manualPlay()
 })
 function resume(){
@@ -153,5 +159,5 @@ reduce.onchange=()=>reduce.matches?pause():resume()
 film.autoplay=!reduce.matches&&!connection.saveData
 if(film.autoplay)play()
 </script>
-<script src="magnetic.js"></script>
+<script src="magnetic.js?v=856b82f028"></script>
 </body></html>

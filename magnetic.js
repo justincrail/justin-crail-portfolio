@@ -2,6 +2,8 @@
 (() => {
  const anchor = document.querySelector('main h1')
  const mark = anchor.querySelector('.falling-man')
+ const link = anchor.querySelector('.man-link')
+ let drop=null
  const still = matchMedia('(prefers-reduced-motion: reduce)')
  let x=0,y=0,z=0, vx=0,vy=0,vz=0, tx=0,ty=0,tz=0
  let frame=0, last=0, held=false, bounds
@@ -25,7 +27,7 @@
   frame=resting?0:requestAnimationFrame(animate)
  }
  function start(){
-  if(frame||still.matches||document.hidden)return
+  if(drop||frame||still.matches||document.hidden)return
   last=performance.now()
   frame=requestAnimationFrame(animate)
  }
@@ -39,8 +41,8 @@
   held=false;bounds=null;mark.style.transform=''
  }
  function follow(e){
-  if(still.matches||!e.isPrimary||e.pointerType==='touch'&&!held)return
-  if(e.target.closest('a,button,header'))return home()
+  if(drop||still.matches||!e.isPrimary||e.pointerType==='touch'&&!held)return
+  if(e.target.closest('a:not(.man-link),button,header'))return home()
   bounds ||= anchor.getBoundingClientRect()
   const dx=e.clientX-bounds.x-bounds.width*.1608,dy=e.clientY-bounds.y-bounds.height*.474
   const r=Math.hypot(dx/Math.max(bounds.width*.89,innerWidth*.4),dy/Math.max(bounds.height*1.8,innerHeight*.46))
@@ -50,12 +52,40 @@
   // Leave room for the nearest letter on the right, with more travel into open space.
   tx=Math.tanh(dx/(bounds.width*.19))*bounds.width*(dx>0 ? .011 : .074)*weight
   ty=Math.tanh(dy/(bounds.height*.66))*Math.min(39,bounds.height*.23,innerHeight*.065)*weight
-  tz=(held?-45:14)*weight
+  tz=(held?-65:link.contains(e.target)?65:20)*weight
   start()
+ }
+ // Release from the exact pose of the spring. Sample gravity in screen space
+ // so even a short landscape screen clears the entire rotating figure.
+ link.addEventListener('click',e=>{
+  if(e.button!==0||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey||still.matches||!mark.animate)return
+  e.preventDefault()
+  if(drop)return
+  cancelAnimationFrame(frame)
+  frame=0
+  const box=anchor.getBoundingClientRect()
+  const travel=innerHeight-box.top+box.height*1.25
+  const drift=Math.max(-.3,Math.min(.04,vx*.001-.095))*box.width
+  const rotation=x*.16-y*.1
+  const poses=Array.from({length:33},(_,i)=>{
+   const t=i/32
+   const dx=x+drift*t
+   const dy=y+travel*(1.22*t*t-.22*t)
+   const angle=rotation-(82+Math.min(48,Math.abs(vx)*.25))*t
+   const scale=1+z*.001*(1-t)
+   return {transform:`translate3d(${dx}px,${dy}px,0) rotate(${angle}deg) scale(${scale})`}
+  })
+  drop=mark.animate(poses,{duration:Math.min(750,Math.max(540,Math.sqrt(travel/1800)*1000)),fill:'forwards'})
+  drop.finished.then(()=>{if(drop)location.assign(link.href)},()=>{})
+ })
+ function restore(){
+  drop?.cancel()
+  drop=null
+  stop()
  }
  addEventListener('pointermove',follow,{passive:true})
  addEventListener('pointerdown',e=>{
-  if(!e.isPrimary||e.button!==0||still.matches||e.target.closest('header,button'))return
+  if(drop||!e.isPrimary||e.button!==0||still.matches||e.target.closest('header,button'))return
   held=true;follow(e)
   if(held){vz=-195;start()}
  },{passive:true})
@@ -64,7 +94,8 @@
  addEventListener('pointercancel',home)
  addEventListener('blur',home)
  addEventListener('resize',stop)
- addEventListener('pagehide',stop)
+ addEventListener('pagehide',restore)
+ addEventListener('pageshow',e=>{if(e.persisted)restore()})
  document.addEventListener('visibilitychange',stop)
  still.addEventListener('change',stop)
  mark.addEventListener('load',()=>{bounds=null})
