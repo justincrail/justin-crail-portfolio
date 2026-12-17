@@ -66,7 +66,7 @@ figcaption{gap:1.15em;margin-top:1.12em;min-height:1.7em}
 .role,.number{color:var(--quiet);font-size:.95em}
 .number{font-variant-numeric:tabular-nums;white-space:nowrap;margin-left:auto}
 .positions{display:none}
-.steps{position:absolute;inset:0 calc(-1 * var(--margin)) auto -3.3vw;height:var(--height);pointer-events:none;justify-content:space-between}
+.steps{position:absolute;inset:0 calc(-1 * var(--margin)) auto;height:var(--height);pointer-events:none;justify-content:space-between}
 .steps,.action,.film-index{display:none}
 .enhanced .steps{display:flex}
 .enhanced .action,.enhanced .film-index{display:flex}
@@ -238,14 +238,22 @@ a:hover>.arr{transform:translateX(3px)}
 @media(min-width:801px){
  .enhanced .album:has(.spread:last-of-type.current) .turn{display:flex;position:absolute;right:0;bottom:42px;min-height:1.7rem}
  .album:has(.spread:last-of-type.current) .current figcaption{padding-right:var(--jump-width,13.8rem)}
- .steps button,.viewfoot :is(.prev,.next){width:clamp(84px,12%,200px);height:100%;pointer-events:auto;outline-offset:-4px}
- .steps button{justify-items:start;padding-left:.68vw}
- .steps .next{justify-items:end;padding:0 1.1vw 0 0}
- .steps svg,.viewfoot :is(.prev,.next) svg{width:clamp(16px,1.38vw,28px);height:auto}
+ /* Keep both arrows in equal margins. The sidebar ends before the left button begins. */
+ .layout:has(.album) #collections{width:calc(var(--left) - var(--margin) - 4px)}
+ .steps button,.viewfoot :is(.prev,.next){
+  --symbol:clamp(16px,1.38vw,28px);
+  --inset:calc((var(--margin) - var(--symbol))/2);
+  pointer-events:auto;outline-offset:-4px
+ }
+ /* Include the empty area beside a print and the outer 6% of the spread. */
+ .steps button{height:100%;width:max(17%,calc(50% - .44 * var(--spread-width,100%)))}
+ :is(.steps,.viewfoot) .prev{justify-items:start;padding-left:var(--inset)}
+ :is(.steps,.viewfoot) .next{justify-items:end;padding-right:var(--inset)}
+ .steps svg,.viewfoot :is(.prev,.next) svg{width:var(--symbol);height:auto}
  .steps .prev:disabled{pointer-events:none}
- .viewfoot :is(.prev,.next){position:absolute;inset-block:calc(44px + 4.5svh);height:auto;margin:0}
- .viewfoot .prev{left:0;justify-items:start;padding-left:1.25vw}
- .viewfoot .next{right:0;justify-items:end;padding-right:1.25vw}
+ .viewfoot :is(.prev,.next){position:absolute;inset-block:calc(44px + 4.5svh);width:20%;height:auto;margin:0}
+ .viewfoot .prev{left:0}
+ .viewfoot .next{right:0}
  .viewfoot .number{margin-right:0}
  #viewer:has(.zoomed) .viewfoot :is(.prev,.next){display:none}
  .layout:has(.album){padding-bottom:12px}

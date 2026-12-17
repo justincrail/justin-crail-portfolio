@@ -112,6 +112,8 @@ function shift(node,direction){
 function sizeSteps(){
  if(!album||mobile.matches)return
  const turn=$('.turn',album)
+ const art=$('.current .join',album)
+ if(art)album.style.setProperty('--spread-width',art.offsetWidth+'px')
  $('.prev',album).disabled=current===0
  const last=current===spreads.length-1
  $('.next',album).setAttribute('aria-label',last?turn.textContent.trim():'Next spread')
@@ -395,7 +397,7 @@ if(viewer){
  mat.onclick=e=>{
   if(dragged){dragged=false;return}
   if(mobile.matches&&scale===1){
-   const side=Math.max(44,mat.clientWidth*.16)
+   const side=Math.max(52,mat.clientWidth*.20)
    if(e.clientX<side||e.clientX>mat.clientWidth-side)return move(e.clientX<side?-1:1)
   }
   if(e.target===img)magnify(e);else dismiss()
