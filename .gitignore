@@ -10,3 +10,6 @@
 !media/loop.mp4
 !media/portrait.mp4
 !/CNAME
+!media/work/
+!media/work/*.webp
+!media/work/*.mp4

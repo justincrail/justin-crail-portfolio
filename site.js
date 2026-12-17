@@ -1,52 +1,44 @@
-const filters = document.querySelector('.filters');
-if (filters) {
-  const works = [...document.querySelectorAll('article')];
-  const groups = document.querySelector('#collections');
-  function select(bar, selected) {
-    for (const button of bar.children) button.setAttribute('aria-pressed',button === selected);
-  }
-  filters.hidden = false;
-  filters.onclick = e => {
-    if (!e.target.matches('button')) return;
-    select(filters,e.target);
-    const category = e.target.textContent;
-    const matches = works.filter(w => category === 'All' || w.dataset.category === category);
-    works.forEach(w => w.hidden = !matches.includes(w));
-    const names = [...new Set(matches.map(w => w.dataset.collection))];
-    groups.replaceChildren();
-    groups.hidden = category === 'All' || names.length < 2;
-    for (const name of ['All collections',...names]) {
-      const button = document.createElement('button');
-      button.textContent = name;
-      button.onclick = () => {
-        select(groups,button);
-        matches.forEach(w => w.hidden = button !== groups.firstChild && w.dataset.collection !== name);
-      };
-      groups.append(button);
-    }
-    select(groups,groups.firstChild);
-  };
+const $=s=>document.querySelector(s)
+const video=$('.hero video')
+if(video){
+ const play=$('#play'),reduce=matchMedia('(prefers-reduced-motion: reduce)')
+ video.muted=true
+ function run(){
+   if(!video.src)video.src='media/work/opening.mp4'
+   video.play().catch(()=>play.textContent='Play motion')
+ }
+ play.onclick=()=>video.paused?run():video.pause()
+ video.onplaying=()=>play.textContent='Pause motion'
+ video.onpause=()=>play.textContent='Play motion'
+ video.onerror=()=>play.hidden=true
+ reduce.onchange=()=>{if(reduce.matches)video.pause()}
+ if(!reduce.matches&&!navigator.connection?.saveData)run()
+ const tabs=$('.tabs')
+ tabs.hidden=false
+ tabs.onclick=e=>{
+  if(e.target.tagName!=='BUTTON')return
+  for(const b of tabs.children)b.setAttribute('aria-pressed',b===e.target)
+  const cat=e.target.textContent
+  for(const a of document.querySelectorAll('article'))a.hidden=cat!=='All'&&a.dataset.cat!==cat
+ }
 }
-document.querySelectorAll('.art img').forEach(img => {
-  img.onerror = () => img.remove();
-  if (img.complete && !img.naturalWidth) img.remove();
-});
-const video = document.querySelector('.hero video');
-if (video) {
-  const motion = document.querySelector('#motion');
-  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-  const play = () => video.play().catch(() => motion.textContent = 'Play background');
-  video.muted = true;
-  video.preload = 'none';
-  video.onerror = () => motion.hidden = video.hidden = true;
-  video.src = (matchMedia('(orientation:portrait)').matches && video.dataset.portrait) || video.dataset.loop;
-  motion.hidden = false;
-  motion.onclick = () => video.paused ? play() : video.pause();
-  video.onplaying = () => {
-    video.hidden = false;
-    motion.textContent = 'Pause background';
-  };
-  video.onpause = () => motion.textContent = 'Play background';
-  reduced.onchange = () => { if (reduced.matches) video.pause(); };
-  if (!reduced.matches && !navigator.connection?.saveData) play();
+const box=$('dialog')
+if(box){
+ const imgs=[...document.querySelectorAll('.still img')]
+ let current=0
+ function openImage(i){
+  current=(i+imgs.length)%imgs.length
+  const img=imgs[current]
+  $('dialog img').src=img.src
+  $('dialog img').alt=img.alt
+  if(!box.open)box.showModal()
+ }
+ imgs.forEach((img,i)=>img.parentElement.onclick=()=>openImage(i))
+ $('#close').onclick=()=>box.close()
+ $('#prev').onclick=()=>openImage(current-1)
+ $('#next').onclick=()=>openImage(current+1)
+ box.onkeydown=e=>{
+  if(e.key==='ArrowRight')openImage(current+1)
+  if(e.key==='ArrowLeft')openImage(current-1)
+ }
 }
