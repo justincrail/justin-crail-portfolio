@@ -9,7 +9,8 @@ const index=$('#titles'), trigger=$('#toggle'), album=$('.album'), film=$('.film
 const spreads=all('.spread'), cuts=all('.cut'), prints=all('.print')
 const positions=all('.positions button')
 const viewer=$('#viewer'), motion=$('#reel')
-const key='jc.6.'+slug
+const layout=()=>album?.dataset.layout||'editorial'
+const key='jc.7.'+slug
 const url=new URL(location.href)
 const firstVisit=performance.getEntriesByType('navigation')[0]?.type==='navigate'
 const mod=(n,len)=>(n%len+len)%len
@@ -71,7 +72,7 @@ if(trigger){
   if(!a||!clickNav(e))return
   if(a.hasAttribute('aria-current')&&a.getAttribute('href')===slug+'.html'){
    e.preventDefault()
-   if(mobile.matches){toggleMenu(false);trigger.focus({preventScroll:true})}
+   if(trigger.getAttribute('aria-expanded')==='true'){toggleMenu(false);trigger.focus({preventScroll:true})}
    else window.scrollTo({top:0,behavior:reduced.matches?'instant':'smooth'})
   }
  })
@@ -110,7 +111,7 @@ function shift(node,direction){
  node.animate([{transform:'translate3d('+(Math.sign(direction)*14)+'px,0,0)'},{transform:'none'}],{duration:330,easing:ease})
 }
 function sizeSteps(){
- if(!album||mobile.matches)return
+ if(!album||mobile.matches||layout()!=='editorial')return
  const turn=$('.turn',album)
  const art=$('.current .join',album)
  if(art)album.style.setProperty('--spread-width',art.offsetWidth+'px')
@@ -209,7 +210,7 @@ function showSpread(i,instant=false){
  $('#announce').textContent=$('figcaption',next).innerText.replaceAll('\n',' ')
 }
 async function pageBy(step){
- if(!step||mobile.matches||viewer.open)return
+ if(!step||mobile.matches||viewer.open||layout()!=='editorial')return
  if(current+step>=spreads.length){
   if(!spreads.at(-1).classList.contains('current'))return
   $('.turn',album).click()
@@ -224,10 +225,51 @@ async function pageBy(step){
  if(token===id){showSpread(i);shift(spreads[i],step);prepare(i+Math.sign(step))}
 }
 if(album){
+ const switches=all('[data-layout]', $('.editions'))
+ function changeMode(mode,restore=false){
+  if(!switches.some(b=>b.dataset.layout===mode))mode='editorial'
+  album.dataset.layout=mode
+  for(const print of prints){
+   const img=$('img',print)
+   // Use the light contact prints for grid browsing. Already decoded pictures can stay.
+   if(mode==='grid'&&!img.naturalWidth)img.src='media/prints/'+print.dataset.id+'.webp'
+   if(mode!=='grid'&&img.src!==print.href)img.src=print.href
+  }
+  switches.forEach(b=>b.setAttribute('aria-pressed',b.dataset.layout===mode))
+  if(restore)return
+  const path=new URL(location.href)
+  if(mode==='editorial')path.searchParams.delete('layout')
+  else path.searchParams.set('layout',mode)
+  history.replaceState(history.state,'',path)
+  showSpread(current,true)
+  if(mode==='editorial'&&current>0&&mobile.matches)spreads[current].scrollIntoView({block:'start'})
+  reveal(album,260)
+ }
+ changeMode(url.searchParams.get('layout'),true)
+ switches.forEach(b=>b.onclick=()=>changeMode(b.dataset.layout))
  showSpread(current,true)
  document.fonts.ready.then(sizeSteps)
  window.addEventListener('resize',sizeSteps)
  bindArrows(album,pageBy)
+ // Keep the same click point when the next spread has a wider crop.
+ const edges=$('.steps',album)
+ let repeat
+ function releaseEdge(e){
+  if(!repeat)return
+  if(e?.type==='pointermove'&&Math.hypot(e.clientX-repeat.x,e.clientY-repeat.y)<9)return
+  repeat.button.style.minWidth=''
+  repeat=null
+ }
+ edges.addEventListener('click',e=>{
+  const button=e.target.closest('button')
+  if(!button||!e.detail||(e.pointerType&&e.pointerType!=='mouse'))return
+  releaseEdge()
+  const bounds=edges.getBoundingClientRect()
+  const reach=button.classList.contains('prev')?e.clientX-bounds.left:bounds.right-e.clientX
+  button.style.minWidth=Math.min(reach+10,bounds.width*.45)+'px'
+  repeat={button,x:e.clientX,y:e.clientY}
+ })
+ for(const type of ['pointermove','keydown','blur','resize','scroll'])window.addEventListener(type,releaseEdge,{passive:true})
  positions.forEach((button,i)=>{
   button.onclick=()=>pageBy(i-current)
   button.addEventListener('pointerenter',()=>{if(!navigator.connection?.saveData)prepare(i)})
@@ -239,7 +281,7 @@ if(album){
   if(image||current>0&&region)(image||region).scrollIntoView({block:'start',behavior:'instant'})
  }
  function enterLayout(isFirst){
-  if(mobile.matches){
+  if(mobile.matches||layout()!=='editorial'){
    if(isFirst&&!firstVisit)return
    requestAnimationFrame(()=>scrollToSaved(isFirst))
   }else{
@@ -251,7 +293,7 @@ if(album){
  enterLayout(true)
  let ticket=0
  window.addEventListener('scroll',()=>{
-  if(!mobile.matches||ticket||viewer.open)return
+  if(!mobile.matches||ticket||viewer.open||layout()!=='editorial')return
   ticket=requestAnimationFrame(()=>{
    ticket=0
    const i=spreads.findLastIndex(s=>s.getBoundingClientRect().top<innerHeight*.52)
@@ -329,11 +371,19 @@ if(viewer){
   ],{duration:410,easing:'cubic-bezier(.18,.7,.2,1)'})
  }
 
+ function framePath(n){
+  const loc=new URL(location.href)
+  loc.searchParams.delete('image')
+  loc.searchParams.set('frame',prints[n].dataset.id)
+  if(album)loc.searchParams.set('p',Number(prints[n].dataset.spread)+1)
+  return loc
+ }
  function display(n){
   img.getAnimations().forEach(a=>a.cancel())
   img.style.width="";img.style.aspectRatio=""
   active=mod(n,prints.length)
   const link=prints[active],meta=link.dataset
+  if(viewer.open)try{history.replaceState(history.state,'',framePath(active))}catch{}
   $('.share',viewer).textContent='Copy link'
   const alt=$('img',link).alt
   img.style.setProperty('--frame','frame-'+meta.id)
@@ -362,8 +412,13 @@ if(viewer){
    if(request===version&&viewer.open){img.src=full.src;apply()}
   }).catch(()=>{})
   reveal(img,240)
+  if(!navigator.connection?.saveData){const preload=new Image();preload.src=prints[mod(active+1,prints.length)].href}
  }
- function move(step){display(active+step);shift(mat,step);wake()}
+ function move(step){
+  display(active+step)
+  shift(mat,step)
+  wake()
+ }
  function dismiss(){
   if(!viewer.open)return
   const link=prints[active],box=link.getBoundingClientRect(),rect=img.getBoundingClientRect()
@@ -384,8 +439,20 @@ if(viewer){
   e.preventDefault()
   token++
   if(album)current=+link.dataset.spread
+  try{history.pushState({lightbox:true},'',framePath(n))}catch{}
   opened=n;viewer.showModal();display(n);expand(link);wake()
  }))
+ addEventListener('popstate',()=>{
+  const f=new URL(location.href).searchParams.get('frame')
+  const n=prints.findIndex(a=>a.dataset.id===f)
+  if(n===-1){
+   if(viewer.open)viewer.close()
+   else if(album&&!mobile.matches)updateURL(current)
+   return
+  }
+  if(!viewer.open){opened=n;viewer.showModal()}
+  display(n);wake()
+ })
  if(shared){
   opened=prints.indexOf(shared)
   shared.focus({preventScroll:true})
@@ -419,7 +486,9 @@ if(viewer){
  img.ondragstart=e=>e.preventDefault()
  window.addEventListener('resize',()=>{if(viewer.open){img.style.width="";img.style.aspectRatio="";reset()}})
  viewer.onclose=()=>{
-  if(shared)updateURL(album?+prints[active].dataset.spread:0)
+  const back=history.state?.lightbox
+  if(back)history.back()
+  else if(new URL(location.href).searchParams.has('frame'))updateURL(album?+prints[active].dataset.spread:0)
   viewer.classList.remove('leaving')
   viewer.getAnimations().forEach(a=>a.cancel())
   img.getAnimations().forEach(a=>a.cancel())
@@ -428,19 +497,19 @@ if(viewer){
   if(album){
    const target=+prints[active].dataset.spread
    if(target!==current){
-    current=target;showSpread(target)
+    current=target;showSpread(target,!!back)
    }
   }
   if(opened!==active){
    const link=prints[active]
    link.focus({preventScroll:true})
-   if(mobile.matches||!album)link.scrollIntoView({block:'nearest',behavior:'instant'})
+   if(mobile.matches||!album||layout()!=='editorial')link.scrollIntoView({block:'nearest',behavior:'instant'})
   }
  }
  document.addEventListener('keydown',e=>{
   if(e.ctrlKey||e.metaKey||e.altKey||document.documentElement.classList.contains('choosing')||viewer.classList.contains('leaving'))return
   const step=e.key==='ArrowRight'?1:e.key==='ArrowLeft'?-1:0
-  if(step&&(viewer.open||album&&!mobile.matches)){
+  if(step&&(viewer.open||album&&!mobile.matches&&layout()==='editorial')){
    e.preventDefault()
    if(viewer.open)move(step)
    else if(!e.repeat||current!==spreads.length-1)pageBy(step)
@@ -496,7 +565,7 @@ if(film){
    poster.onclick=button.onclick=()=>player.paused?play():player.pause()
    player.addEventListener('click',()=>{if(!player.controls)button.click()})
    document.addEventListener('keydown',e=>{
-    if(e.code==='Space'&&!e.repeat&&!e.ctrlKey&&!e.altKey&&!e.metaKey&&
+    if(!document.querySelector('dialog[open]')&&e.code==='Space'&&!e.repeat&&!e.ctrlKey&&!e.altKey&&!e.metaKey&&
        !e.target.closest('a,button,input,video')&&!document.fullscreenElement&&trigger?.getAttribute('aria-expanded')!=='true'){
      e.preventDefault()
      button.click()
@@ -509,7 +578,7 @@ if(film){
    const links=all('.film-index a',film),active=links.findIndex(a=>a.hasAttribute('aria-current'))
    if(active>=0){
     document.addEventListener('keydown',e=>{
-     if(e.repeat||e.ctrlKey||e.altKey||e.metaKey||e.shiftKey||e.target===player||e.target===scrub||
+     if(document.querySelector('dialog[open]')||e.repeat||e.ctrlKey||e.altKey||e.metaKey||e.shiftKey||e.target===player||e.target===scrub||
        document.fullscreenElement||trigger?.getAttribute('aria-expanded')==='true')return
      const step=e.key==='ArrowRight'?1:e.key==='ArrowLeft'?-1:0
      if(step){e.preventDefault();links[mod(active+step,links.length)].click()}

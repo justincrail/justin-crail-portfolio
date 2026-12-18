@@ -73,10 +73,12 @@ figcaption{gap:1.15em;margin-top:1.12em;min-height:1.7em}
 .enhanced .album .spread:not(.current),.enhanced .film .cut:not(.current){display:none}
 html:not(.enhanced) .spread+.spread,html:not(.enhanced) .cut+.cut{margin-top:40px}
 .prev,.next,.magnify,.close,#copy{display:grid;place-items:center;width:max(3.1rem,44px);height:44px}
-.prev svg,.next svg{width:1.62rem;height:1.62rem;transition:transform .28s var(--ease)}
+.prev svg,.next svg{width:21px;height:21px;color:var(--quiet);transition:transform .26s var(--ease),color .26s var(--ease)}
+:is(.prev,.next):is(:hover,:focus-visible):enabled svg{color:var(--ink)}
+.chevron path{vector-effect:non-scaling-stroke}
 .prev svg{transform:rotate(180deg)}
-.prev:hover svg{transform:translateX(-3px) rotate(180deg)}
-.next:hover svg{transform:translateX(3px)}
+.prev:hover svg{transform:translateX(-2px) rotate(180deg)}
+.next:hover svg{transform:translateX(2px)}
 /* Motion */
 .film{max-width:calc(max(300px,var(--art))*16/9)}
 @media(min-width:801px){.film:has(.film-index){max-width:calc(max(300px,var(--art) - 54px)*16/9)}}
@@ -106,6 +108,7 @@ html:not(.enhanced) .spread+.spread,html:not(.enhanced) .cut+.cut{margin-top:40p
 html:has(dialog[open]){overflow:hidden}
 dialog{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;background:var(--paper);color:var(--ink);overflow:hidden;border:0}
 dialog::backdrop{background:var(--paper)}
+#vtitle:focus{outline:none}
 #viewer[open]{display:grid;grid-template-rows:auto minmax(0,1fr) auto}
 .viewhead,.viewfoot{padding:clamp(10px,2.25svh,36px) var(--margin)}
 .viewhead{justify-content:space-between;padding-top:max(env(safe-area-inset-top),2.25svh)}
@@ -156,7 +159,7 @@ dialog::backdrop{background:var(--paper)}
  #toggle svg{width:14px;height:14px;transition:transform .3s}
  #toggle[aria-expanded=true] svg{transform:rotate(180deg)}
  .enhanced #titles{display:none}
- .enhanced #toggle[aria-expanded=true]+#titles{display:block;position:absolute;top:100%;inset-inline:calc(-1 * var(--margin));padding:0 var(--margin) 3vh;height:calc(100dvh - var(--head) - var(--bar) + 2px);background:var(--paper);overflow:auto;overscroll-behavior:contain}
+ .enhanced .compact-index:has(#toggle[aria-expanded=true])+#titles{display:block;position:absolute;top:100%;inset-inline:calc(-1 * var(--margin));padding:0 var(--margin) 3vh;height:calc(100dvh - var(--head) - var(--bar) + 2px);background:var(--paper);overflow:auto;overscroll-behavior:contain}
  #titles section:first-child{border-top:1px solid var(--line);padding-top:28px}
  #titles section+section{margin-top:25px}
  #titles .label{margin-bottom:11px}
@@ -241,7 +244,7 @@ a:hover>.arr{transform:translateX(3px)}
  /* Keep both arrows in equal margins. The sidebar ends before the left button begins. */
  .layout:has(.album) #collections{width:calc(var(--left) - var(--margin) - 4px)}
  .steps button,.viewfoot :is(.prev,.next){
-  --symbol:clamp(16px,1.38vw,28px);
+  --symbol:clamp(18px,1.42vw,24px);
   --inset:calc((var(--margin) - var(--symbol))/2);
   pointer-events:auto;outline-offset:-4px
  }
